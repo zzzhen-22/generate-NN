@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KMNIST · 验证集逐例复核</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f4ee;color:#182e34;margin:0;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1280px;margin:auto;padding:34px 3%}h1,h2,p{margin:0}h1{font-size:clamp(24px,3.2vw,38px);letter-spacing:-1px}h2{font-size:20px}small{color:#176f66;font-size:13px;font-weight:bold;letter-spacing:2px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:20px;border-bottom:2px solid #243d42}
+strong{font-size:35px;color:#126a62;line-height:1.25}section{display:grid;grid-template-columns:1.1fr 1fr;gap:22px;margin:24px 0}article{background:white;border:1px solid #dadfd9;border-radius:12px;padding:20px;min-width:0}
+p,figcaption{color:#526568}p{margin:6px 0 14px}table{width:100%;border-spacing:3px;font-size:14px;table-layout:fixed}th{height:30px}td{padding:0}
+button{font:inherit;color:inherit;background:white;cursor:pointer;border:1px solid #c9d3ce;border-radius:5px;padding:5px 12px}button:disabled{cursor:auto;opacity:.4}
+td button{width:100%;padding:8px 0;border:0}button:hover:not(:disabled),button:focus-visible{outline:2px solid #186370}
+td button[aria-pressed=true]{outline:3px solid #182e34;outline-offset:0;font-weight:bold}
+#samples{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 8px;min-height:350px;align-content:start}
+figure{text-align:center;margin:0}figure div{width:100%;max-width:112px;aspect-ratio:1;margin:auto;background-image:url(data:image/png;base64,@@PNG@@);background-size:10000% 10000%;image-rendering:pixelated;border-radius:4px}figcaption{font-size:13px}
+nav{display:flex;align-items:center;justify-content:space-between;margin-top:18px}b{color:#a84425}footer{max-width:930px}footer p{font-size:16px}
+@media(max-width:950px){section{grid-template-columns:1fr}main{max-width:720px}article{padding:13px}}@media(max-width:540px){table{font-size:11px;border-spacing:2px}td button{padding:7px 0}main{padding:18px 2%}article{padding:8px}#samples{min-height:270px}}
+</style>
+<main><header><div><small>KMNIST　/　冻结模型验证</small><h1>哪些假名最容易被认错？</h1></div>
+<div><strong>75.24%</strong><br>10,000 张中正确 7,524 张</div></header>
+<section><article><h2>混淆矩阵</h2><p>行是真实类别，列是预测类别。点击数字查看样本。<br>绿色表示正确，橙色表示误判。每行合计 1,000 张。</p>
+<table id="grid" aria-label="混淆矩阵"></table>
+<p>试着对比「や」行中的「ま」「き」和「や」三列，观察字形的高宽与收笔方向。</p></article>
+<article><h2 id="title" aria-live="polite"></h2><p id="info"></p><div id="samples"></div><nav><button id="prev">上一页</button><span id="page"></span><button id="next">下一页</button></nav></article></section>
+<footer><h2>「や」的难点集中在偏高的写法</h2>
+<p>按灰度 ≥ 128 的像素外接框分组，宽于高的「や」有 400 / 477 张识别正确，高于宽的只有 <b>51 / 474</b> 张。后者有 209 张被判成「ま」，97 张被判成「き」。这是验证后的描述性分析，未参与模型定参。</p>
+<p>每张图的编号对应原始 IDX 文件的零基序号。全部图片与预测分组均嵌入本页，可离线查阅。</p></footer></main>
+<script>
+const pairs=@@PAIRS@@;
+const letters='おきすつなはまやれを', el=id=>document.getElementById(id);
+let current=76, page=0;
+const grid=el('grid'),buttons=[];
+const header=grid.insertRow();
+function heading(row,s){let t=document.createElement('th'); t.textContent=s;row.append(t)}
+heading(header,'真↓');
+for(const c of letters)heading(header,c);
+for(let i=0;i<10;i++){
+ const row=grid.insertRow(); heading(row,letters[i]);
+ for(let j=0;j<10;j++){
+  const key=i*10+j,n=pairs[key].length;
+  const btn=document.createElement('button');
+  btn.textContent=n;
+  btn.title='真实 '+letters[i]+' → 预测 '+letters[j]+'，共 '+n+' 张';
+  btn.setAttribute('aria-label',btn.title);
+  const alpha=i===j?n/1000:Math.sqrt(n/300)*.86;
+  btn.style.backgroundColor=i===j?'rgba(14,119,105,'+alpha+')':'rgba(219,90,43,'+alpha+')';
+  if(alpha>.60)btn.style.color='white';
+  btn.onclick=()=>{current=key;page=0;render()};
+  row.insertCell().append(btn);buttons.push(btn);
+ }
+}
+function render(){
+ const list=pairs[current],i=Math.floor(current/10),j=current%10;
+ buttons.forEach((b,k)=>b.setAttribute('aria-pressed',k===current?'true':'false'));
+ el('title').textContent='真实 '+letters[i]+' → 预测 '+letters[j];
+ el('info').textContent=list.length+' 张，占该真实类别的 '+(list.length/10).toFixed(1)+'%';
+ const samples=el('samples');samples.replaceChildren();
+ if(!list.length)samples.textContent='该组合没有样本。';
+ for(const idx of list.slice(page*12,(page+1)*12)){
+  const f=document.createElement('figure'),p=document.createElement('div'),cap=document.createElement('figcaption');
+  p.style.backgroundPosition=((idx%100)*100/99)+'% '+(Math.floor(idx/100)*100/99)+'%';
+  cap.textContent='#'+idx;
+  f.append(p,cap);samples.append(f);
+ }
+ el('page').textContent=list.length?(page+1)+' / '+Math.ceil(list.length/12):'0 / 0';
+ el('prev').disabled=page===0;
+ el('next').disabled=(page+1)*12>=list.length;
+}
+el('prev').onclick=()=>{page--;render()};
+el('next').onclick=()=>{page++;render()};
+render();
+</script></html>

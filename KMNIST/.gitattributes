@@ -1,0 +1,2 @@
+# Keep the original bytes of the frozen model, datasets and evaluation files.
+* -text
