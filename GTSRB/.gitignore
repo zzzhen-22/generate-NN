@@ -1,0 +1,4 @@
+__pycache__/
+/GTSRB/*/*.ppm
+/GTSRB-test/*.ppm
+/predictions-new.csv

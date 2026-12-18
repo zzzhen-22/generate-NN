@@ -1,0 +1,2 @@
+# Preserve all original bytes, including CSV and frozen source line endings.
+* -text
