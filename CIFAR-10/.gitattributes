@@ -1,0 +1,2 @@
+# Keep experiment artifacts byte-identical across checkouts for SHA-256 checks.
+* -text
